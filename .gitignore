@@ -1,0 +1,7 @@
+cache/
+data/
+.venv/
+.ruff_cache/
+__pycache__/
+inspection/
+*.tar
