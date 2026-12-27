@@ -1,8 +1,10 @@
 # AnomalyForge
 
-AnomalyForge compares a printed circuit board with 32 photos of healthy boards of the same type. In the photo below, the left sensor is missing. The red area covers the empty pad, but the model also picks up part of the background above the board.
+AnomalyForge looks for defects on printed circuit boards by comparing small patches of each image with 32 healthy examples of the same board type.
 
-To see how often this happens, I checked the location of each peak against the defect annotations.
+The missing sensor on the left is easy to spot. What bothered me was the patch of orange **above** the board. Why was the model picking up the background?
+
+That made me go back through the alerts and check where the strongest response landed.
 
 ![AnomalyForge shows the original board, the cropped model input and a heatmap with the strongest response over the missing left sensor.](docs/inspection.png)
 
@@ -16,9 +18,11 @@ In the Python app, you can click through the five patches that contribute to the
 
 ![A selected point on the empty pad beside its closest healthy reference, image 0767, and the five distances whose mean is 0.38566.](docs/patch-match.png)
 
-## Two cases worth checking
+## Where the model pointed
 
-On 321 of the 400 images of defective boards, the score crossed the alert threshold. I checked the strongest response in each of those 321 images against the VisA annotations. It fell inside the defect in 211 images and outside it in 110.
+Of the 400 defective images, 321 scored above the alert threshold. In **110 of those 321**, the strongest response fell outside the annotated defect. That includes points elsewhere on the board as well as points on the background. The count alone can't tell me what caused each alert.
+
+These two images explain why I keep the score and the location side by side.
 
 The amber circle marks that point. Green marks the annotated defect.
 
@@ -27,7 +31,11 @@ The amber circle marks that point. Green marks the annotated defect.
 | ![Peak inside a tiny annotated defect near the lower edge of the board](docs/miss.png) | ![Peak on the gray background below a healthy board](docs/edge.png) |
 | The peak finds the damaged spot, but the score of **0.0923** falls below both thresholds. | The score of **0.1260** exceeds the alert threshold. The peak falls on the background, so the app requests an edge check. |
 
-I tried masking more of the background around the pins. On PCB1 and PCB2, adding a faint artificial spot to 200 healthy photos meant 158 needed a closer look. With the tighter mask, that dropped to 36. But the model also missed eight cases of bent pins it had caught before, so I kept the original mask and the separate check for peaks near the edge.
+### Why I kept some background around the pins
+
+A tighter mask looked promising at first. I added a faint artificial spot to 200 healthy photos from PCB1 and PCB2. With the original mask, 158 needed a closer look. With the tighter one, only 36 did.
+
+Then I checked the defective boards. Detections dropped from 150 to 96 out of 200, including eight bent leads the original mask had caught. I kept the extra space around the pins. When a high score peaks near the edge, the app asks for a visual check. The background can still fool the model.
 
 [Mask comparison and test conditions](results/audit.md#alternative-rejected-at-release)
 
