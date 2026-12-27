@@ -1,33 +1,35 @@
 # AnomalyForge
 
-**Visual anomaly detection for printed circuit boards · 32 healthy references per board family**
+AnomalyForge compares a printed circuit board with 32 photos of healthy boards of the same type. In the photo below, the left sensor is missing. The red area covers the empty pad, but the model also picks up part of the background above the board.
 
-The left sensor is missing. Can a model find the empty mounting pad using only healthy boards as references?
+To see how often this happens, I checked the location of each peak against the defect annotations.
 
 ![AnomalyForge shows the original board, the cropped model input and a heatmap with the strongest response over the missing left sensor.](docs/inspection.png)
 
-[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Experiment log](results/audit.md) · [راهنمای فارسی](GUIDE-FA.md)
+[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Experiment log](results/audit.md)
 
-Open **Demo.html** in a desktop browser. All 802 test cases are included, with no installation or network connection required. Choose **Missing sensor**, predict where the model will respond, then reveal the human annotation.
+Open **Demo.html** in a browser to look through all 802 VisA images offline. Select **Missing sensor** to compare the heatmap with the annotated defect.
 
-## What triggered the alert?
+## Inside a single prediction
 
-The local app lets you inspect the five patches that contribute most to the image score. Select a patch to see its closest healthy match. Here the model compares the exposed mounting pad with the metal mesh that normally covers it.
+In the Python app, you can click through the five patches that contribute to the score. For the patch below, the closest match in the reference set is a piece of metal mesh on board `0767.JPG`. The same spot on the test board is bare.
 
 ![A selected point on the empty pad beside its closest healthy reference, image 0767, and the five distances whose mean is 0.38566.](docs/patch-match.png)
 
-## Finding a defect and locating it are two different tests
+## Two cases worth checking
 
-On four fixed camera views from VisA, **321 of 400 defective images** crossed the alert threshold. In **211 of those 321**, the strongest response also landed inside the annotated defect. The other 110 alerts show why an image score alone cannot tell an inspector where to look.
+On 321 of the 400 images of defective boards, the score crossed the alert threshold. I checked the strongest response in each of those 321 images against the VisA annotations. It fell inside the defect in 211 images and outside it in 110.
 
-Try these two cases in the demo. The amber ring marks the strongest response. Green shows the annotated defect where one exists.
+The amber circle marks that point. Green marks the annotated defect.
 
 | **Small miss** · Defective board | **Edge review** · Healthy board |
 |:---|:---|
 | ![Peak inside a tiny annotated defect near the lower edge of the board](docs/miss.png) | ![Peak on the gray background below a healthy board](docs/edge.png) |
 | The peak finds the damaged spot, but the score of **0.0923** falls below both thresholds. | The score of **0.1260** exceeds the alert threshold. The peak falls on the background, so the app requests an edge check. |
 
-**Why keep any background?** A tight crop can hide bent pins. On PCB1 and PCB2, a stricter mask reduced the number of healthy photos requiring attention under a simulated faint spot from 158 to 36 out of 200. It also lost eight previously detected bent leads. The released version keeps clearance around the pins and flags suspicious edge responses for review. [Read the paired comparison](results/audit.md#alternative-rejected-at-release).
+I tried masking more of the background around the pins. On PCB1 and PCB2, adding a faint artificial spot to 200 healthy photos meant 158 needed a closer look. With the tighter mask, that dropped to 36. But the model also missed eight cases of bent pins it had caught before, so I kept the original mask and the separate check for peaks near the edge.
+
+[Mask comparison and test conditions](results/audit.md#alternative-rejected-at-release)
 
 ## Benchmark results
 
@@ -54,7 +56,7 @@ Raw scores include images the app would withhold. Input checks and edge review c
 | Defective | 174 | 108 | 46 | 42 | 30 |
 | Healthy | 2 | 19 | 44 | 17 | 320 |
 
-No human decisions are assumed. A low score cannot certify health. The [release audit](results/audit.md) includes another 400 healthy photos and controlled background interference.
+These counts stop at the app's decision. I haven't measured how often an inspector would catch a defect during review. The [full audit](results/audit.md) also covers 400 additional healthy photos.
 
 </details>
 
@@ -68,16 +70,18 @@ python -m pip install -r requirements.txt
 python app.py
 ~~~
 
-Open http://127.0.0.1:8765 and select PCB 01. Try the three JPEGs in samples. The initial run may download about 45 MB of ImageNet weights. The local server receives one image at a time and does not save it. The original photograph, model input, anomaly map and five matched reference patches are displayed together. JSON export includes the score, thresholds and routing decision. Use only a matching board family, camera angle and framing. The input screen can reject a bad view but cannot establish identity.
+Open http://127.0.0.1:8765, select **PCB 01** and try the three JPEGs in [samples](samples). The first run may download about 45 MB of ImageNet weights. The server processes each image locally without saving it. The JSON export contains the score, thresholds and decision.
 
-## How it works
+Use the same board type, angle and framing as the references. The app can catch some framing errors, but it can't verify the board type.
 
-1. Crop the fixed rectangle before resizing. Mask selected margins in the 384 × 288 crop. Keep space around leads.
-2. Extract normalized layer 2 and 3 features from an ImageNet ResNet-18 with frozen weights. Match each cell against reference patches within a one-cell radius on a 48 × 36 grid.
-3. Average the five largest nearest-neighbor cosine distances. Use the higher order statistics at the 85th and 95th percentiles of healthy calibration scores. Comparisons are strictly greater than the cutoffs.
-4. Withhold unsuitable views. Send a high score near the margin to edge review. Check peak location against the original mask for evaluation only.
+## How the score works
 
-The same official images informed development. The detector was evaluated on VisA and has no independent factory validation. The overlay displays patch distances, not a segmentation or the cause of an alert.
+1. Crop each image to a fixed rectangle, resize it to 384 × 288 and mask the margins around the board.
+2. Extract features from layers 2 and 3 of a frozen ImageNet ResNet-18. For each cell on the 48 × 36 grid, search the healthy references within one cell of the same position.
+3. Keep the cosine distance to the closest match at each cell. Average the five largest distances to get the image score.
+4. Compare the score with the 85th and 95th percentiles of healthy calibration scores. A score has to exceed a cutoff to cross it. The app checks framing and routes high scores near the edge for review.
+
+The heatmap shows patch distances. Its outline can extend well beyond the defect. The annotations are used to check the peak location after scoring. I used the same VisA images during development, so I'd want to test on a new set of factory photos before relying on these numbers in production.
 
 ## Verify
 
@@ -93,8 +97,10 @@ python fetch.py data
 python evaluate.py --data data
 ~~~
 
-## Credits and scope
+For the optional browser smoke test, run `python tests/browser.py` in a second terminal with the server running.
 
-Code under [MIT](LICENSE). Photos and masks adapted from [VisA by Zou et al.](https://github.com/amazon-science/spot-diff), [CC BY 4.0](LICENSE-DATASET), cropped, resized or compressed for the app and replay. Torchvision supplies the pretrained weights separately. This project uses AI-assisted development. Its contribution is a reproducible inspection workflow and error analysis using an established backbone.
+## Credits
 
-For the optional browser smoke test, run `python tests/browser.py` in a second terminal. The test uses synthetic UI actions. It does not evaluate human reviewers.
+The [MIT license](LICENSE) covers the code. The photos and masks come from [VisA by Zou et al.](https://github.com/amazon-science/spot-diff) under [CC BY 4.0](LICENSE-DATASET). Images were cropped, resized or compressed for the app and demo. Torchvision supplies the pretrained weights separately.
+
+I used AI tools to help write the code and documentation.
