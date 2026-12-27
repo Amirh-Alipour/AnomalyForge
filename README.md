@@ -1,57 +1,71 @@
 # AnomalyForge
 
-**Can a detector find a missing component after seeing only healthy boards?**
+**Can a model flag a damaged circuit board using only healthy reference photos, and does it point to the right place?**
 
-This first experiment uses a frozen ResNet-18 and 32 healthy references from the VisA PCB1 family. The missing transducer on the left of sample A046 produces a strong response. The smaller response near the bottom edge illustrates why a hot patch needs visual review.
+[Offline demo](Demo.html) · [Measured results](results/summary.json) · [Per-image scores](results/test.csv) · [راهنمای فارسی](GUIDE-FA.md)
 
-| Input · VisA PCB1 A046 | Patch distance overlay |
-|:---:|:---:|
-| ![Board with its left transducer missing](samples/pcb1-A046.JPG) | ![High distances around the missing transducer](samples/overlay.jpg) |
+Download and open **Demo.html** in a desktop browser. It contains all 802 test cases and works offline. Select **Missing sensor** and reveal the annotation. Try **Small miss** to see a correct location with a score too low to trigger an alert. **Edge review** shows a healthy board that fooled the model.
 
-## Run one inspection
+![AnomalyForge inspection of a missing sensor with the human mask visible](preview.png)
 
-Use Python 3.12 in a clean virtual environment. The first run downloads about 45 MB of ImageNet weights via Torchvision. The reference images are included. CPU inference needs no GPU or full dataset download.
+## Findings
+
+Four fixed VisA camera views, one reference draw (seed 707). Each board family has 32 healthy references and 100 separate healthy calibration photos. At the family-specific P95 cutoff the detector flagged **321 of 400 defects** and **26 of 402 healthy images**. Macro AUROC was **0.9501**. It measures ranking, not detection rate.
+
+| Check | Result |
+|---|---:|
+| Raw recall | 80.25% |
+| Raw false alarm rate | 6.47% |
+| Small defects flagged, mask area under 0.25% | 111 / 169 |
+| Strongest response in the annotation | 256 / 400 |
+| Defects below both thresholds | 30 / 400 |
+
+The headline counts use all raw scores, including cases the local input check would withhold. The actual workflow is more conservative.
+
+| Ground truth | Direct alert | Check edge | Review band | Check input | Below |
+|---|---:|---:|---:|---:|---:|
+| Defective | 174 | 108 | 46 | 42 | 30 |
+| Healthy | 2 | 19 | 44 | 17 | 320 |
+
+No human decisions are assumed. A low score cannot certify health. Additional healthy photographs, perturbations and the rejected alternative are documented in [the release audit](results/audit.md).
+
+## Inspect a photo locally
+
+Tested with Python 3.12 on Linux CPU. In a virtual environment run the following from the repository root.
 
 ~~~sh
 python -m pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt
-python predict.py pcb1 samples/pcb1-A046.JPG
+python app.py
 ~~~
 
-Look in `inspection/` for the overlay, the raw distance grid and the JSON decision. Expect a score near **0.37217**, above the **0.19399** threshold. Use an aligned image of the same board and view for another inspection.
+Open http://127.0.0.1:8765 and select PCB 01. Try the three JPEGs in samples. The initial run may download about 45 MB of ImageNet weights. The local server receives one image at a time and does not save it. The original photograph, model input, anomaly map and five matched reference patches are displayed together. JSON export includes the score, thresholds and routing decision. Use only a matching board family, camera angle and framing. The input screen can reject a bad view but cannot establish identity.
 
-## Recheck the trade-off
+## How it works
 
-Run these commands with standard Python to audit the [published scores](results/pcb1/scores.csv). This recomputes metrics without rerunning the encoder.
+1. Crop the fixed rectangle before resizing. Mask selected margins in the 384 × 288 crop. Keep space around leads.
+2. Extract normalized layer 2 and 3 features from an ImageNet ResNet-18 with frozen weights. Match each cell against reference patches within a one-cell radius on a 48 × 36 grid.
+3. Average the five largest nearest-neighbor cosine distances. Use the higher order statistics at the 85th and 95th percentiles of healthy calibration scores. Comparisons are strictly greater than the cutoffs.
+4. Withhold unsuitable views. Send a high score near the margin to edge review. Check peak location against the original mask for evaluation only.
+
+The same official images informed development. The detector was evaluated on VisA and has no independent factory validation. The overlay displays patch distances, not a segmentation or the cause of an alert.
+
+## Verify
 
 ~~~sh
+python -m unittest discover -s tests -v
 python evaluate.py
-python -m unittest -v
 ~~~
 
-The detector ranked 100 defective and 100 healthy test images with **0.8689 AUROC**. The cutoffs come from 60 separate healthy calibration images. Lowering the threshold caught more defects and raised more false alarms.
+The second command recomputes metrics from the supplied records using the standard library. To run the frozen detector again on all original test photos, use the commands below. Allow about 4 GB of free storage. The replay checks scores, decisions and mask hits against the stored results. Optional browser checks require Playwright, Chromium on PATH and the local server running.
 
-| Healthy percentile | Defects caught / 100 | False alarms / 100 |
-|---|---:|---:|
-| P95 · default | 22 | 6 |
-| P90 | 54 | 8 |
-| P80 | 80 | 18 |
+~~~sh
+python fetch.py data
+python evaluate.py --data data
+~~~
 
-These results cover one family and one reference draw. At the default cutoff, the detector missed 78 defects. The image above is a selected success. A low score cannot certify a good board.
+## Credits and scope
 
-## Method
+Code under [MIT](LICENSE). Photos and masks adapted from [VisA by Zou et al.](https://github.com/amazon-science/spot-diff), [CC BY 4.0](LICENSE-DATASET), cropped, resized or compressed for the app and replay. Torchvision supplies the pretrained weights separately. This project uses AI-assisted development. Its contribution is a reproducible inspection workflow and error analysis using an established backbone.
 
-1. Shuffle the healthy PCB1 training rows from the [official one-class split](https://github.com/amazon-science/spot-diff/blob/main/split_csv/1cls.csv) using NumPy default_rng with seed 19. Take the first 32 as [references](results/pcb1/references.txt) and the last 60 for calibration.
-2. Resize to 384 × 288 and extract pooled layer2 and layer3 features on a 48 × 36 grid. The ImageNet backbone stays frozen.
-3. For each cell, search the corresponding 3 × 3 neighborhood across the references for the closest match by cosine distance. Average the five largest distances.
-4. Flag scores strictly above the calibration percentile using the higher order statistic. These distances are not probabilities.
-
-The next research question is whether finer image detail improves detection of small defects at a comparable false alarm rate.
-
-## Attribution
-
-PCB images and annotations from [VisA](https://github.com/amazon-science/spot-diff), Yang Zou, Jongheon Jeong, Latha Pemula, Dongqing Zhang and Onkar Dabeer, ECCV 2022, [CC BY 4.0](LICENSE-DATASET). Reference PNGs are resized. A046 is supplied with a generated overlay. The model uses [Torchvision ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html). Weights are downloaded separately.
-
-## License
-
-The project code is distributed under the [MIT License](LICENSE). VisA images and annotations remain under [CC BY 4.0](LICENSE-DATASET).
+For the optional browser smoke test, run `python tests/browser.py` in a second terminal. The test uses synthetic UI actions. It does not evaluate human reviewers.

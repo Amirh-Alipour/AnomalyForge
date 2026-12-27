@@ -1,0 +1,209 @@
+<section id="trace">
+  <style>
+    #trace {
+      margin: 24px 0;
+    }
+    #trace * {
+      min-width: 0;
+    }
+    #trace #reveal {
+      width: 17px;
+      height: 17px;
+    }
+    #trace #maskControl {
+      cursor: pointer;
+      gap: 7px;
+    }
+    #trace #locationText {
+      color: var(--sub);
+      margin-top: 14px;
+      font: 13px var(--mono);
+    }
+    #trace figure {
+      overflow: hidden;
+    }
+    #trace .pair {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      margin-top: 18px;
+    }
+    #trace figure {
+      position: relative;
+      margin: 0;
+      background: #080b0f;
+    }
+    #trace img {
+      width: 100%;
+      display: block;
+    }
+    #trace #scene {
+      aspect-ratio: 4/3;
+    }
+    #trace #truth {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      opacity: 0.8;
+    }
+    #trace #focus {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 6%;
+      aspect-ratio: 1;
+      border: 2px solid #ffbd52;
+      box-shadow: 0 0 0 1px #000;
+      border-radius: 50%;
+    }
+    #trace article {
+      padding: 18px;
+    }
+    #trace .chips {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin: 12px 0;
+    }
+    #trace button {
+      padding: 8px 2px;
+      font: 13px var(--mono);
+      flex-direction: column;
+    }
+    #trace button[aria-pressed="true"] {
+      color: var(--mint);
+      border-color: var(--mint);
+      background: #13332f;
+    }
+    #trace .zooms {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    #trace .zooms figure:after {
+      content: "";
+      position: absolute;
+      inset: 45.833%;
+      outline: 1px solid #ffbd52;
+    }
+    #trace .row {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    #trace small {
+      font: 12px var(--mono);
+      display: block;
+      margin: 8px 0;
+    }
+    #trace #traceScore {
+      font: 17px var(--mono);
+    }
+    #trace #match {
+      color: var(--mint);
+      font: 13px/1.6 var(--mono);
+      margin-top: 12px;
+    }
+    #trace [hidden] {
+      display: none;
+    }
+    @media (max-width: 850px) {
+      #trace .pair {
+        grid-template-columns: 1fr;
+      }
+      #trace article {
+        padding: 10px;
+      }
+      #trace button {
+        font-size: 11px;
+      }
+    }
+  </style>
+  <div class="pair">
+    <article>
+      <div class="row">
+        <small>01 / SELECTED LOCATION</small
+        ><label id="maskControl"
+          ><input type="checkbox" id="reveal" /> Human mask</label
+        >
+      </div>
+      <figure>
+        <img id="scene" alt="Board in model coordinates" /><img
+          id="truth"
+          hidden
+          alt="Green human annotation"
+        /><span id="focus"></span>
+      </figure>
+      <div id="locationText"></div>
+    </article>
+    <article>
+      <div class="row">
+        <small>02 / FIVE LARGEST DISTANCES</small
+        ><strong id="traceScore"></strong>
+      </div>
+      <div class="chips" id="cells"></div>
+      <div class="zooms">
+        <div>
+          <small>Input</small>
+          <figure><img id="currentPatch" alt="Selected patch" /></figure>
+        </div>
+        <div>
+          <small>Nearest healthy</small>
+          <figure>
+            <img id="healthyPatch" alt="Matched reference patch" />
+          </figure>
+        </div>
+      </div>
+      <div id="match"></div>
+      <p>
+        Select any of the five cells above. Their mean gives the image score.
+        Gold squares mark cell centers in 96 × 96 crops. The network also sees
+        surrounding context.
+      </p>
+    </article>
+  </div>
+</section>
+<script>
+  function renderTrace(data) {
+    const $ = (id) => document.getElementById(id),
+      r = data.report;
+    $("scene").src = data.photo;
+    $("truth").hidden = true;
+    $("reveal").checked = false;
+    $("maskControl").hidden = !data.mask;
+    if (data.mask) $("truth").src = data.mask;
+    $("reveal").onchange = () => {
+      $("truth").hidden = !$("reveal").checked;
+    };
+    $("traceScore").textContent = "Mean " + r.score.toFixed(5);
+    const buttons = r.points.map((p, i) => {
+      let b = document.createElement("button");
+      b.innerHTML = "#" + (i + 1) + "<br>" + p.distance.toFixed(4);
+      b.onclick = () => {
+        buttons.forEach((el) =>
+          el.setAttribute("aria-pressed", String(el === b)),
+        );
+        $("focus").style.left = ((p.x + 0.5) * 100) / 48 + "%";
+        $("focus").style.top = ((p.y + 0.5) * 100) / 36 + "%";
+        $("currentPatch").src = data.crops[i][0];
+        $("healthyPatch").src = data.crops[i][1];
+        $("locationText").textContent =
+          "Grid (" +
+          p.x +
+          ", " +
+          p.y +
+          ") → healthy (" +
+          p.rx +
+          ", " +
+          p.ry +
+          ") · 48 × 36 grid";
+        $("match").textContent =
+          "Reference " +
+          p.reference.split("/").pop() +
+          " · cosine similarity " +
+          p.similarity.toFixed(5);
+      };
+      return b;
+    });
+    $("cells").replaceChildren(...buttons);
+    buttons[0].click();
+  }
+</script>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AnomalyForge | Local inspection</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+    <style>
+      #views {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-top: 22px;
+      }
+      #views img {
+        width: 100%;
+        display: block;
+        aspect-ratio: 4/3;
+        object-fit: contain;
+        background: #080b0f;
+      }
+      #controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        padding: 18px;
+      }
+      input[type="file"] {
+        height: auto;
+        width: 250px;
+        max-width: 100%;
+        font-size: 13px;
+      }
+      #status {
+        padding: 16px 0;
+        color: var(--mint);
+      }
+      #summary {
+        padding: 18px;
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+      }
+      #summary strong {
+        font: 18px var(--mono);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 720px) {
+        #views {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">Anomaly<span>Forge</span></div>
+        <small>LOCAL INFERENCE · v1.0</small>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <div>
+          <div class="eyebrow">01 / NEW IMAGE</div>
+          <h1>Inspect a board</h1>
+        </div>
+      </div>
+      <p>
+        Choose a matching VisA board and camera view. The input check can reject
+        a mismatched view but cannot verify identity. The model uses a fixed
+        native crop. Stencil masks some margins and can obscure defects. Check
+        all pins and edges in the original photograph.
+      </p>
+      <article id="controls">
+        <select id="family" aria-label="Board family">
+          <option value="pcb1">PCB 01 · Ultrasonic front</option>
+          <option value="pcb2">PCB 02 · Ultrasonic back</option>
+          <option value="pcb3">PCB 03 · IR sensor</option>
+          <option value="pcb4">PCB 04 · Charger</option>
+        </select>
+        <input
+          type="file"
+          id="file"
+          accept="image/jpeg,image/png"
+          aria-label="Board photo"
+        />
+        <button id="run" class="primary" disabled>Run inspection</button>
+      </article>
+      <div id="status" role="status">
+        JPEG or PNG · Up to 10 MiB and 12 MP · Processed on this computer
+      </div>
+      <div id="result" hidden>
+        <article id="summary">
+          <strong id="verdict"></strong><span id="scoreText"></span
+          ><span id="threshold"></span><span id="elapsed"></span
+          ><button id="save">Export JSON</button>
+        </article>
+        <p id="secondary"></p>
+        <div id="views">
+          <article>
+            <div class="top row">
+              <strong>Original view</strong><small>CHECK EDGES</small>
+            </div>
+            <img id="sourcePic" alt="Unmasked input" />
+          </article>
+          <article>
+            <div class="top row">
+              <strong>Model crop</strong><small>RGB</small>
+            </div>
+            <img id="inputPic" alt="Submitted board" />
+          </article>
+          <article>
+            <div class="top row">
+              <strong>Local distance</strong><small>COOL → HOT</small>
+            </div>
+            <img id="heat" alt="Anomaly overlay" />
+          </article>
+        </div>
+        <!--TRACE-->
+      </div>
+      <p>
+        A high score means the image differs from healthy references. Warm
+        regions can also reflect position or lighting. A low score does not
+        certify a healthy board. Review visually before any decision.
+      </p>
+      <footer>
+        RESNET-18 · 32 REFERENCES · SEED 707 · P85 / P95
+        <span>VisA · Zou et al. · CC BY 4.0</span>
+      </footer>
+    </main>
+    <script>
+      const el = (id) => document.getElementById(id);
+      let report;
+      const file = el("file"),
+        family = el("family"),
+        run = el("run");
+      function reset() {
+        el("result").hidden = true;
+        report = null;
+        run.disabled = !file.files.length;
+        el("status").textContent = "Ready for local inspection.";
+      }
+      file.onchange = family.onchange = reset;
+      run.onclick = async () => {
+        reset();
+        run.disabled = family.disabled = file.disabled = true;
+        el("status").textContent =
+          "Comparing patches… First use may download the model weights.";
+        try {
+          if (file.files[0].size > 10485760)
+            throw Error("Image exceeds 10 MiB.");
+          const response = await fetch("/" + family.value, {
+            method: "POST",
+
+            body: file.files[0],
+          });
+          const data = await response.json();
+          if (!response.ok) throw Error(data.error);
+          report = data.report;
+          renderTrace(data);
+          const status = {
+            edge_review: "Manual review · edge or lead",
+            alert: "Anomaly flagged",
+            review: "Manual review",
+            below: "Below threshold",
+          };
+          el("secondary").textContent =
+            report.method +
+            " · P85 " +
+            report.review_threshold.toFixed(5) +
+            " · Source bounds " +
+            report.box_pixels.join(", ") +
+            " px. Verify the crop. No result authorizes automatic acceptance.";
+          if (report.decision === "edge_review")
+            el("secondary").textContent =
+              "Above P95 near the margin. Inspect for a bent lead, edge damage or background interference. " +
+              el("secondary").textContent;
+          el("status").textContent = "Analysis complete · Research use only";
+          el("verdict").textContent = status[report.decision];
+          el("verdict").className = report.flagged ? "fail" : "muted";
+          el("scoreText").textContent = "Score " + report.score.toFixed(5);
+          el("threshold").textContent = "P95 " + report.threshold.toFixed(5);
+          el("elapsed").textContent = report.seconds + " s · model";
+          el("sourcePic").src = data.original;
+          el("inputPic").src = data.photo;
+          el("heat").src = data.heat;
+          el("result").hidden = false;
+        } catch (e) {
+          el("status").textContent = e.message;
+        } finally {
+          run.disabled = family.disabled = file.disabled = false;
+        }
+      };
+      el("save").onclick = () => {
+        let a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(report, null, 2)], {
+            type: "application/json",
+          }),
+        );
+        a.download = report.board + "-inspection.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      };
+    </script>
+  </body>
+</html>

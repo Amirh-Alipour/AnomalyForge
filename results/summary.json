@@ -1,0 +1,23 @@
+{
+  "macro_auroc": 0.950078,
+  "detected": 321,
+  "false_alarms": 26,
+  "peak_hits": 256,
+  "small_detected": 111,
+  "edge_detected": 25,
+  "edge_hits": 12,
+  "live_defective": {
+    "edge_review": 108,
+    "withheld": 42,
+    "below": 30,
+    "review": 46,
+    "alert": 174
+  },
+  "live_healthy": {
+    "edge_review": 19,
+    "below": 320,
+    "review": 44,
+    "withheld": 17,
+    "alert": 2
+  }
+}
