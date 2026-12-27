@@ -110,5 +110,3 @@ For the optional browser smoke test, run `python tests/browser.py` in a second t
 ## Credits
 
 The [MIT license](LICENSE) covers the code. The photos and masks come from [VisA by Zou et al.](https://github.com/amazon-science/spot-diff) under [CC BY 4.0](LICENSE-DATASET). Images were cropped, resized or compressed for the app and demo. Torchvision supplies the pretrained weights separately.
-
-I used AI tools to help write the code and documentation.
