@@ -1,16 +1,14 @@
 # AnomalyForge
 
-AnomalyForge looks for defects on printed circuit boards by comparing small patches of each image with 32 healthy examples of the same board type.
+AnomalyForge compares patches of a circuit board image with 32 healthy references of the same board type. A frozen ResNet-18 supplies the features. The evaluation checks both the image score and the location of the strongest response against the VisA annotations.
 
-The missing sensor on the left is easy to spot. What bothered me was the patch of orange **above** the board. Why was the model picking up the background?
-
-That made me go back through the alerts and check where the strongest response landed.
+In the example below, the strongest response lands on the missing sensor. The orange region above the board also contributes to the heatmap. The [mask experiment](results/audit.md#alternative-rejected-at-release) explores the trade-off between suppressing background responses and missing bent leads.
 
 ![AnomalyForge shows the original board, the cropped model input and a heatmap with the strongest response over the missing left sensor.](docs/inspection.png)
 
-[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Experiment log](results/audit.md)
+[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Experiment log](results/audit.md) · [Release history](CHANGELOG.md)
 
-Open **Demo.html** in a browser to look through all 802 VisA images offline. Select **Missing sensor** to compare the heatmap with the annotated defect.
+Open **Demo.html** in a browser to inspect the 802 VisA test images in this study offline. Select **Missing sensor** to compare the heatmap with the annotated defect.
 
 ## Inside a single prediction
 
