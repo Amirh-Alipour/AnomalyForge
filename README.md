@@ -31,6 +31,12 @@ The amber circle marks that point. Green marks the annotated defect.
 | ![Peak inside a tiny annotated defect near the lower edge of the board](docs/miss.png) | ![Peak on the gray background below a healthy board](docs/edge.png) |
 | The peak finds the damaged spot, but the score of **0.0923** falls below both thresholds. | The score of **0.1260** exceeds the alert threshold. The peak falls on the background, so the app requests an edge check. |
 
+### What changes after the app routes an alert?
+
+Among the 400 defective images, 174 went straight to an inspector as direct alerts. The peak fell outside the annotation in **29 of those 174**. The app diverts some images for other checks, so the set of boards changes while the heatmaps stay the same. Comparing 29/174 with 110/321 does not establish that localization improved.
+
+The [test](tests/test_release.py#L66) checks both counts in [the image records](results/test.csv). For the first count, filter to `label=anomaly` and `live=alert`, then count rows with `hit=0`. Switch from `live` to `raw` for the second count.
+
 ### Why I kept some background around the pins
 
 A tighter mask looked promising at first. I added a faint artificial spot to 200 healthy photos from PCB1 and PCB2. With the original mask, 158 needed a closer look. With the tighter one, only 36 did.

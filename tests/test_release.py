@@ -62,3 +62,14 @@ class Verify(unittest.TestCase):
             for k, v in saved.items():
                 self.assertEqual(str(shown[k]), v)
             self.assertEqual(bool(shown["mask"]), saved["label"] == "anomaly")
+
+    def test_peak_location_among_defective_alerts(self):
+        defects = [r for r in records() if r["label"] == "anomaly"]
+        for field, expected_total, expected_outside in (
+            ("raw", 321, 110), ("live", 174, 29)
+        ):
+            with self.subTest(field=field):
+                alerts = [r for r in defects if r[field] == "alert"]
+                self.assertEqual(len(alerts), expected_total)
+                self.assertTrue(all(r["hit"] in ("0", "1") for r in alerts))
+                self.assertEqual(sum(r["hit"] == "0" for r in alerts), expected_outside)
