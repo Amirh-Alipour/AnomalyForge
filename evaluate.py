@@ -44,6 +44,24 @@ def metrics(rows):
     }
 
 
+def family_report(rows):
+    """Count peak misses among defective alerts, separately for each route."""
+    report = {}
+    for family in sorted({r["family"] for r in rows}):
+        defects = [r for r in rows if r["family"] == family and r["label"] == "anomaly"]
+        counts = {"defective": len(defects)}
+        for route, field in (("raw", "raw"), ("direct", "live")):
+            alerts = [r for r in defects if r[field] == "alert"]
+            if any(r["hit"] not in ("0", "1") for r in alerts):
+                raise ValueError(f"Missing or invalid peak hit for {family}")
+            counts[route] = {
+                "alerts": len(alerts),
+                "outside_mask": sum(r["hit"] == "0" for r in alerts),
+            }
+        report[family] = counts
+    return report
+
+
 def replay(data, rows):
     import torch
     from PIL import Image
@@ -106,8 +124,10 @@ def replay(data, rows):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path)
+    parser.add_argument("--by-family", action="store_true",
+                        help="Report raw and direct peak misses on defective boards by family")
     args = parser.parse_args()
     rows = records()
-    print(json.dumps(metrics(rows), indent=2))
+    print(json.dumps(family_report(rows) if args.by_family else metrics(rows), indent=2))
     if args.data:
         replay(args.data, rows)
