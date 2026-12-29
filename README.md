@@ -35,6 +35,8 @@ Among the 400 defective images, 174 went straight to an inspector as direct aler
 
 The [test](tests/test_release.py#L66) checks both counts in [the image records](results/test.csv). For the first count, filter to `label=anomaly` and `live=alert`, then count rows with `hit=0`. Switch from `live` to `raw` for the second count.
 
+Run `python evaluate.py --by-family` to see the same counts per family from the stored records. For example, among 100 defective images in each family, PCB1 has 73 raw alerts and 25 direct alerts. PCB4 has 98 and 69. Each `outside_mask` count belongs to its own alert group. A group with zero alerts has no measurable miss rate.
+
 ### Why I kept some background around the pins
 
 A tighter mask looked promising at first. I added a faint artificial spot to 200 healthy photos from PCB1 and PCB2. With the original mask, 158 needed a closer look. With the tighter one, only 36 did.
