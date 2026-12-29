@@ -10,6 +10,12 @@ In the example below, the strongest response lands on the missing sensor. The or
 
 Open **Demo.html** in a browser to inspect the 802 VisA test images in this study offline. Select **Missing sensor** to compare the heatmap with the annotated defect.
 
+## Design and development
+
+I designed the inspection workflow around two questions. Does the board look unusual compared with healthy examples of the same type? Does the strongest response land on the defect? The [matching algorithm](model.py#L117-L132) compares nearby patches and averages the five largest distances for the image score.
+
+AI helped build the HTML demo and inspection interface, wrote the [initial single-family baseline](https://github.com/Amirh-Alipour/AnomalyForge/commit/abe9ce5a838cdd5a5c53a77377cf3f98a05810f8) and assisted with code and documentation for the [four-family release](CHANGELOG.md). It also added the [per-family alert report and automated checks](https://github.com/Amirh-Alipour/AnomalyForge/pull/2).
+
 ## Inside a single prediction
 
 In the Python app, you can click through the five patches that contribute to the score. For the patch below, the closest match in the reference set is a piece of metal mesh on board `0767.JPG`. The same spot on the test board is bare.
@@ -18,9 +24,9 @@ In the Python app, you can click through the five patches that contribute to the
 
 ## Where the model pointed
 
-Of the 400 defective images, 321 scored above the alert threshold. In **110 of those 321**, the strongest response fell outside the annotated defect. That includes points elsewhere on the board as well as points on the background. The count alone can't tell me what caused each alert.
+Of the 400 defective images, 321 scored above the alert threshold. In **110 of those 321**, the strongest response fell outside the annotated defect. That includes points elsewhere on the board as well as points on the background. The count alone cannot identify the cause of each alert.
 
-These two images explain why I keep the score and the location side by side.
+The examples below show how the score and the peak location can disagree.
 
 The amber circle marks that point. Green marks the annotated defect.
 
@@ -37,11 +43,11 @@ The [test](tests/test_release.py#L66) checks both counts in [the image records](
 
 Run `python evaluate.py --by-family` to see the same counts per family from the stored records. For example, among 100 defective images in each family, PCB1 has 73 raw alerts and 25 direct alerts. PCB4 has 98 and 69. Each `outside_mask` count belongs to its own alert group. A group with zero alerts has no measurable miss rate.
 
-### Why I kept some background around the pins
+### Why the mask leaves space around the pins
 
-A tighter mask looked promising at first. I added a faint artificial spot to 200 healthy photos from PCB1 and PCB2. With the original mask, 158 needed a closer look. With the tighter one, only 36 did.
+A tighter mask reduced sensitivity to the background. In a test with a faint artificial spot added to 200 healthy photos from PCB1 and PCB2, the number of images needing review or an alert fell from 158 to 36.
 
-Then I checked the defective boards. Detections dropped from 150 to 96 out of 200, including eight bent leads the original mask had caught. I kept the extra space around the pins. When a high score peaks near the edge, the app asks for a visual check. The background can still fool the model.
+The same change reduced detections from 150 to 96 on 200 defective boards. Eight previously detected bent leads were missed. The released mask therefore keeps a margin around the pins and routes high scores near the edge to a visual check.
 
 [Mask comparison and test conditions](results/audit.md#alternative-rejected-at-release)
 
@@ -70,7 +76,7 @@ Raw scores include images the app would withhold. Input checks and edge review c
 | Defective | 174 | 108 | 46 | 42 | 30 |
 | Healthy | 2 | 19 | 44 | 17 | 320 |
 
-These counts stop at the app's decision. I haven't measured how often an inspector would catch a defect during review. The [full audit](results/audit.md) also covers 400 additional healthy photos.
+These counts stop at the app's decision. The study did not measure how often inspectors caught defects during review. The [full audit](results/audit.md) also covers 400 additional healthy photos.
 
 </details>
 
@@ -95,7 +101,7 @@ Use the same board type, angle and framing as the references. The app can catch 
 3. Keep the cosine distance to the closest match at each cell. Average the five largest distances to get the image score.
 4. Compare the score with the 85th and 95th percentiles of healthy calibration scores. A score has to exceed a cutoff to cross it. The app checks framing and routes high scores near the edge for review.
 
-The heatmap shows patch distances. Its outline can extend well beyond the defect. The annotations are used to check the peak location after scoring. I used the same VisA images during development, so I'd want to test on a new set of factory photos before relying on these numbers in production.
+The heatmap shows patch distances. Its outline can extend well beyond the defect. The annotations are used to check the peak location after scoring. The same VisA images were used during development. Performance on a new set of factory photos remains untested.
 
 ## Verify
 

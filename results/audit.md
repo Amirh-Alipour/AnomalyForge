@@ -4,9 +4,9 @@ The release keeps the frozen stencil from the previous evaluation. It combines n
 
 ## Clean photos and controlled interference
 
-We scored 400 additional healthy VisA images, 100 per board family, excluding prior reference, calibration, evaluation and reserved lists. They produced 20 raw P95 alerts. After input checks there were 3 direct alerts, 9 edge reviews, 47 band reviews, 19 withheld inputs and 322 below threshold. These are counts of photographs. Physical independence is unknown. The 200 reserved healthy photos remain outside the experiment.
+The evaluation included 400 additional healthy VisA images, 100 per board family, excluding prior reference, calibration, evaluation and reserved lists. They produced 20 raw P95 alerts. After input checks there were 3 direct alerts, 9 edge reviews, 47 band reviews, 19 withheld inputs and 322 below threshold. These are counts of photographs. Physical independence is unknown. The 200 reserved healthy photos remain outside the experiment.
 
-On the same 200 PCB1 and PCB2 images we tested a synthetic disk of radius 5 on the 384 × 288 full-frame scale. Its center was 33% or 67% across the crop and 8% down. It may overlap hardware. “Action” means anything other than below threshold. All three conditions reuse the same originals.
+The interference test used the same 200 PCB1 and PCB2 images in each condition. The synthetic disk had a radius of 5 pixels at the 384 × 288 full-frame scale. Its center was 33% or 67% across the crop and 8% down. It may overlap hardware. “Action” means anything other than below threshold. All three conditions reuse the same originals.
 
 | Condition | Raw alerts | Direct alerts | Any action |
 |---|---:|---:|---:|
@@ -19,7 +19,7 @@ Clean direct alerts alone therefore understate the review burden. The interventi
 
 ## Alternative rejected at release
 
-We tried one extra rule on PCB1 and PCB2. Keep the masked body and admit pixels in the pin clearance only within a six-pixel square radius of warm or bright metal candidates. Apply to references and queries and recompute cutoffs on the original calibration groups. The predeclared conditions included keeping previously detected bent leads and avoiding losses in overall and small-defect recall. Those conditions failed.
+The comparison tested one extra rule on PCB1 and PCB2. Keep the masked body and admit pixels in the pin clearance only within a six-pixel square radius of warm or bright metal candidates. Apply to references and queries and recompute cutoffs on the original calibration groups. The predeclared conditions included keeping previously detected bent leads and avoiding losses in overall and small-defect recall. Those conditions failed.
 
 | Paired comparison on PCB1 and PCB2 only | Released | Rejected |
 |---|---:|---:|
@@ -31,6 +31,10 @@ We tried one extra rule on PCB1 and PCB2. Keep the masked body and admit pixels 
 | Healthy photos requiring action with faint spot | 158 | 36 |
 
 The eight lost bent cases were PCB1 000, 001, 006, 007, 010, 011, 012 and PCB2 000. A lower response to artificial marks did not justify those losses. No second parameter search was performed.
+
+## Reproduction scope
+
+The [replay command](../README.md#verify) checks the released detector on the 802 test photos. The interference and rejected-mask tables above summarize separate experiments. The repository does not include a full replay script for those two experiments.
 
 ## Interpretation
 
