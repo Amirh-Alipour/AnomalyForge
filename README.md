@@ -123,8 +123,4 @@ python evaluate.py --data data
 
 For the optional browser test, install Playwright, put Chromium on PATH and run `python tests/browser.py` in a second terminal while the server is running.
 
-## Credits
-
-Amirhossein Alipour designed the [inspection workflow](https://github.com/Amirh-Alipour/AnomalyForge/commit/a9681a4a787cd14843a612b6890fb77590d6a086). Codex implemented the [initial matcher](https://github.com/Amirh-Alipour/AnomalyForge/blob/abe9ce5a838cdd5a5c53a77377cf3f98a05810f8/forge.py), assisted with the app and documentation, and developed the [family report](https://github.com/Amirh-Alipour/AnomalyForge/pull/2) and [follow-up studies](https://github.com/Amirh-Alipour/AnomalyForge/pull/3).
-
 The [MIT license](LICENSE) covers the code. The photos and masks come from [VisA by Zou et al.](https://github.com/amazon-science/spot-diff) under [CC BY 4.0](LICENSE-DATASET). Images were cropped, resized or compressed for the app and demo. Torchvision supplies the pretrained weights separately.
