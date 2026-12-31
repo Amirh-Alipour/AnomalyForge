@@ -6,57 +6,6 @@
     <title>AnomalyForge | Local inspection</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="icon" href="data:," />
-    <style>
-      #views {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-top: 22px;
-      }
-      #views img {
-        width: 100%;
-        display: block;
-        aspect-ratio: 4/3;
-        object-fit: contain;
-        background: #080b0f;
-      }
-      #controls {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 14px;
-        align-items: center;
-        padding: 18px;
-      }
-      input[type="file"] {
-        height: auto;
-        width: 250px;
-        max-width: 100%;
-        font-size: 13px;
-      }
-      #status {
-        padding: 16px 0;
-        color: var(--mint);
-      }
-      #summary {
-        padding: 18px;
-        display: flex;
-        gap: 16px;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-      }
-      #summary strong {
-        font: 18px var(--mono);
-      }
-      [hidden] {
-        display: none !important;
-      }
-      @media (max-width: 720px) {
-        #views {
-          grid-template-columns: 1fr;
-        }
-      }
-    </style>
   </head>
   <body>
     <header>
@@ -75,7 +24,7 @@
       <p>
         Choose a matching VisA board and camera view. The input check can reject
         a mismatched view but cannot verify identity. The model uses a fixed
-        native crop. Stencil masks some margins and can obscure defects. Check
+        native crop. The mask hides parts of the margins and can obscure defects. Check
         all pins and edges in the original photograph.
       </p>
       <article id="controls">
@@ -158,7 +107,6 @@
             throw Error("Image exceeds 10 MiB.");
           const response = await fetch("/" + family.value, {
             method: "POST",
-
             body: file.files[0],
           });
           const data = await response.json();
@@ -184,10 +132,10 @@
               el("secondary").textContent;
           el("status").textContent = "Analysis complete · Research use only";
           el("verdict").textContent = status[report.decision];
-          el("verdict").className = report.flagged ? "fail" : "muted";
+          el("verdict").className = report.flagged ? "fail" : "";
           el("scoreText").textContent = "Score " + report.score.toFixed(5);
           el("threshold").textContent = "P95 " + report.threshold.toFixed(5);
-          el("elapsed").textContent = report.seconds + " s · model";
+          el("elapsed").textContent = report.seconds + " s · inspection";
           el("sourcePic").src = data.original;
           el("inputPic").src = data.photo;
           el("heat").src = data.heat;

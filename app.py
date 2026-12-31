@@ -122,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
                     "heat": jpeg(overlay(a, report["threshold"], frame)),
                 }
             )
-        except (OSError, RuntimeError) as e:
+        except (OSError, RuntimeError, ValueError) as e:
             print(e, flush=True)
             self.send(
                 {

@@ -6,15 +6,9 @@ In the example below, the strongest response lands on the missing sensor. The or
 
 ![AnomalyForge shows the original board, the cropped model input and a heatmap with the strongest response over the missing left sensor.](docs/inspection.png)
 
-[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Research record](research/decisions.md) · [Mask experiment](results/audit.md) · [Release history](CHANGELOG.md)
+[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Experiments](#follow-up-studies) · [Mask experiment](results/audit.md)
 
-Open **Demo.html** in a browser to inspect the 802 VisA test images in this study offline. Select **Missing sensor** to compare the heatmap with the annotated defect.
-
-## Design and development
-
-Amirhossein Alipour designed the inspection workflow around two questions. Does a board look unusual among healthy examples of its type? Does the strongest response fall on the defect? The [background response in the sensor example](https://github.com/Amirh-Alipour/AnomalyForge/commit/a9681a4a787cd14843a612b6890fb77590d6a086) explains why these checks matter. A [test in Alipour’s follow-up commit](https://github.com/Amirh-Alipour/AnomalyForge/commit/8ac257528488f06d93cc374427d51eb621fac661) catches a [routing error that leaves every summary metric unchanged](research/decisions.md#what-does-the-regression-test-catch).
-
-AI wrote the [initial PCB1 matcher](https://github.com/Amirh-Alipour/AnomalyForge/blob/abe9ce5a838cdd5a5c53a77377cf3f98a05810f8/forge.py), helped build the demo and inspection interface, and assisted with code and documentation for the [four-family release](CHANGELOG.md). Codex added the [family report and checks](https://github.com/Amirh-Alipour/AnomalyForge/pull/2) and ran the [follow-up studies](#follow-up-studies). The [development record](research/decisions.md#development-record) links each stage to its source.
+Open **Demo.html** in a browser to explore 802 cases offline. Select **Missing sensor** and **Show annotation** to [compare the peak with the marked defect](preview.png).
 
 ## Inside a single prediction
 
@@ -39,7 +33,7 @@ The amber circle marks that point. Green marks the annotated defect.
 
 Among the 400 defective images, 174 went straight to an inspector as direct alerts. The peak fell outside the annotation in **29 of those 174**. The app diverts some images for other checks, so the set of boards changes while the heatmaps stay the same. Comparing 29/174 with 110/321 does not establish that localization improved.
 
-The [test](tests/test_release.py#L66) checks both counts in [the image records](results/test.csv). For the first count, filter to `label=anomaly` and `live=alert`, then count rows with `hit=0`. Switch from `live` to `raw` for the second count.
+Of the 147 other raw alerts, 108 went to edge review and 39 failed the input check. The [regression test](https://github.com/Amirh-Alipour/AnomalyForge/commit/8ac257528488f06d93cc374427d51eb621fac661) checks both outside-mask counts. Swapping the routes of PCB1 images 061 and 070 would leave every [summary metric](results/summary.json) unchanged but raise the outside-mask count among direct alerts from 29 to 30.
 
 Run `python evaluate.py --by-family` to see the same counts per family from the stored records. For example, among 100 defective images in each family, PCB1 has 73 raw alerts and 25 direct alerts. PCB4 has 98 and 69. Each `outside_mask` count belongs to its own alert group. A group with zero alerts has no measurable miss rate.
 
@@ -84,7 +78,7 @@ These counts stop at the app's decision. The study did not measure how often ins
 
 | Question | Evidence |
 |---|---|
-| [Which PCB1 predictions changed between releases?](research/decisions.md) | The four-family release caught 51 additional defects on the same 200 PCB1 images. On ten defects the peak moved outside the annotation. The reference sets also changed. |
+| [Which PCB1 predictions changed?](research/README.md#pcb1-baseline-comparison) | On the same 200 photos, 51 additional defects triggered alerts. Ten previously correct peaks moved outside the annotation. The reference sets also changed. |
 | [What did the crop and mask contribute?](research/README.md) | Out of 169 small defects, the full frame caught 61, the crop caught 95 and the masked crop caught 111. False alarms were 31, 28 and 26 out of 402 healthy images, respectively. Each condition used its own calibration. |
 | [How sensitive is P95 to the calibration sample?](research/calibration.md) | On PCB2, the middle 95% of resampled detection counts ran from 26 to 80 out of 100 defects with fixed test scores. |
 
@@ -118,17 +112,19 @@ python -m unittest discover -s tests -v
 python evaluate.py
 ~~~
 
-The second command recomputes metrics from the supplied records using the standard library. Run `python -m research.report` for the [paired comparison](research/README.md) or `python -m research.calibration` for the [resampling study](research/calibration.md).
+The second command recomputes metrics from the supplied records using the standard library. The [paired comparison](research/README.md#reproduce) and [resampling study](research/calibration.md) include their own reproduction commands.
 
-To run the frozen detector again on all original test photos, use the commands below. Allow about 4 GB of free storage. The replay checks scores, decisions and mask hits against the stored results. Optional browser checks require Playwright, Chromium on PATH and the local server running.
+To run the frozen detector again on all original test photos, use the commands below. Allow about 4 GB of free storage. The replay checks scores, decisions, peak coordinates and mask hits against the stored results.
 
 ~~~sh
 python fetch.py data
 python evaluate.py --data data
 ~~~
 
-For the optional browser smoke test, run `python tests/browser.py` in a second terminal with the server running.
+For the optional browser test, install Playwright, put Chromium on PATH and run `python tests/browser.py` in a second terminal while the server is running.
 
 ## Credits
+
+Amirhossein Alipour designed the [inspection workflow](https://github.com/Amirh-Alipour/AnomalyForge/commit/a9681a4a787cd14843a612b6890fb77590d6a086). Codex implemented the [initial matcher](https://github.com/Amirh-Alipour/AnomalyForge/blob/abe9ce5a838cdd5a5c53a77377cf3f98a05810f8/forge.py), assisted with the app and documentation, and developed the [family report](https://github.com/Amirh-Alipour/AnomalyForge/pull/2) and [follow-up studies](https://github.com/Amirh-Alipour/AnomalyForge/pull/3).
 
 The [MIT license](LICENSE) covers the code. The photos and masks come from [VisA by Zou et al.](https://github.com/amazon-science/spot-diff) under [CC BY 4.0](LICENSE-DATASET). Images were cropped, resized or compressed for the app and demo. Torchvision supplies the pretrained weights separately.

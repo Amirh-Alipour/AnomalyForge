@@ -4,7 +4,7 @@ The release sets a raw alert threshold from 100 healthy images per family. At th
 
 ## A check using the stored scores
 
-Codex ran this sensitivity analysis using the released reference bank and test scores. For each family, draw 100 of its calibration scores with replacement 10,000 times. In each draw take the 96th smallest score and count the test images strictly above it. The random generator uses seed 707. Run `python -m research.calibration` with the repository's pinned NumPy version.
+Keep the reference bank and test scores fixed. For each family, draw 100 of its calibration scores with replacement 10,000 times. In each draw take the 96th smallest score and count the test images strictly above it. The random generator uses seed 707. Run `python -m research.calibration` with the repository's pinned NumPy version.
 
 Each cell gives the 2.5th, 50th and 97.5th percentiles across draws. All four families have 100 defective images. The healthy denominators in order are 100, 100, 101 and 101. Totals use the sum within each draw before taking percentiles.
 
