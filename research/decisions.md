@@ -31,6 +31,37 @@ A more restrictive filter around the pins reduced the number of healthy images n
 
 The [test added in 8ac2575](https://github.com/Amirh-Alipour/AnomalyForge/commit/8ac257528488f06d93cc374427d51eb621fac661) preserves two denominators. Counting outside-mask peaks gives 110/321 before routing and 29/174 for direct alerts. The remaining 147 raw alerts include 108 edge reviews and 39 withheld inputs. The images retained for direct alerts are a different group. [Issue #1](https://github.com/Amirh-Alipour/AnomalyForge/issues/1) asks how that selection varies by family. Run `python evaluate.py --by-family` to inspect the result.
 
+### What does the regression test catch?
+
+A quick way to see the value of Alipour's [follow-up commit](https://github.com/Amirh-Alipour/AnomalyForge/commit/8ac257528488f06d93cc374427d51eb621fac661) is to simulate a reporting error. PCB1 images 061 and 070 both show a melt defect and both cross P95. Their peaks land on opposite sides of their respective annotation boundaries. The app sends 061 for edge review and 070 straight to an inspector.
+
+Swap only the two destinations in memory. Every value in the release summary stays the same, including the number of direct alerts. The number of outside-mask peaks among direct alerts changes from 29 to 30. The assertion in the follow-up commit catches this one-image discrepancy.
+
+<details>
+<summary>Reproduce the simulated error with standard Python</summary>
+
+Run from the repository root. The example leaves the published CSV untouched.
+
+~~~python
+from evaluate import family_report, metrics, records
+
+rows = records()
+before = metrics(rows)
+
+def direct_misses():
+    return sum(group["direct"]["outside_mask"] for group in family_report(rows).values())
+
+by_image = {r["image"]: r for r in rows}
+a = by_image["pcb1/Data/Images/Anomaly/061.JPG"]
+b = by_image["pcb1/Data/Images/Anomaly/070.JPG"]
+assert direct_misses() == 29
+a["live"], b["live"] = b["live"], a["live"]
+assert metrics(rows) == before
+assert direct_misses() == 30
+~~~
+
+</details>
+
 ## Development record
 
 | Work | Record |
