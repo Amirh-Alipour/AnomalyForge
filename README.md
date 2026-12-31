@@ -6,15 +6,15 @@ In the example below, the strongest response lands on the missing sensor. The or
 
 ![AnomalyForge shows the original board, the cropped model input and a heatmap with the strongest response over the missing left sensor.](docs/inspection.png)
 
-[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Experiment log](results/audit.md) · [Release history](CHANGELOG.md)
+[**Download the offline demo**](https://github.com/Amirh-Alipour/AnomalyForge/raw/refs/tags/v1.0.0/Demo.html) · [Run locally](#inspect-a-photo-locally) · [Research record](research/decisions.md) · [Mask experiment](results/audit.md) · [Release history](CHANGELOG.md)
 
 Open **Demo.html** in a browser to inspect the 802 VisA test images in this study offline. Select **Missing sensor** to compare the heatmap with the annotated defect.
 
 ## Design and development
 
-I designed the inspection workflow around two questions. Does the board look unusual compared with healthy examples of the same type? Does the strongest response land on the defect? The [matching algorithm](model.py#L117-L132) compares nearby patches and averages the five largest distances for the image score.
+Amirhossein Alipour designed the inspection workflow around two questions. Does a board look unusual among healthy examples of its type? Does the strongest response fall on the defect? The [background response in the sensor example](https://github.com/Amirh-Alipour/AnomalyForge/commit/a9681a4a787cd14843a612b6890fb77590d6a086) explains why these checks matter. A [test in Alipour’s follow-up commit](https://github.com/Amirh-Alipour/AnomalyForge/commit/8ac257528488f06d93cc374427d51eb621fac661) catches a [routing error that leaves every summary metric unchanged](research/decisions.md#what-does-the-regression-test-catch).
 
-AI helped build the HTML demo and inspection interface, wrote the [initial single-family baseline](https://github.com/Amirh-Alipour/AnomalyForge/commit/abe9ce5a838cdd5a5c53a77377cf3f98a05810f8) and assisted with code and documentation for the [four-family release](CHANGELOG.md). It also added the [per-family alert report and automated checks](https://github.com/Amirh-Alipour/AnomalyForge/pull/2).
+AI wrote the [initial PCB1 matcher](https://github.com/Amirh-Alipour/AnomalyForge/blob/abe9ce5a838cdd5a5c53a77377cf3f98a05810f8/forge.py), helped build the demo and inspection interface, and assisted with code and documentation for the [four-family release](CHANGELOG.md). Codex added the [family report and checks](https://github.com/Amirh-Alipour/AnomalyForge/pull/2) and ran the [follow-up studies](#follow-up-studies). The [development record](research/decisions.md#development-record) links each stage to its source.
 
 ## Inside a single prediction
 
@@ -80,6 +80,14 @@ These counts stop at the app's decision. The study did not measure how often ins
 
 </details>
 
+## Follow-up studies
+
+| Question | Evidence |
+|---|---|
+| [Which PCB1 predictions changed between releases?](research/decisions.md) | The four-family release caught 51 additional defects on the same 200 PCB1 images. On ten defects the peak moved outside the annotation. The reference sets also changed. |
+| [What did the crop and mask contribute?](research/README.md) | Out of 169 small defects, the full frame caught 61, the crop caught 95 and the masked crop caught 111. False alarms were 31, 28 and 26 out of 402 healthy images, respectively. Each condition used its own calibration. |
+| [How sensitive is P95 to the calibration sample?](research/calibration.md) | On PCB2, the middle 95% of resampled detection counts ran from 26 to 80 out of 100 defects with fixed test scores. |
+
 ## Inspect a photo locally
 
 Tested with Python 3.12 on Linux CPU. In a virtual environment run the following from the repository root.
@@ -97,7 +105,7 @@ Use the same board type, angle and framing as the references. The app can catch 
 ## How the score works
 
 1. Crop each image to a fixed rectangle, resize it to 384 × 288 and mask the margins around the board.
-2. Extract features from layers 2 and 3 of a frozen ImageNet ResNet-18. For each cell on the 48 × 36 grid, search the healthy references within one cell of the same position.
+2. Extract features from layers 2 and 3 of a frozen ImageNet ResNet-18. For each cell on the 48 × 36 grid, [search the healthy references](model.py#L117-L132) within one cell of the same position.
 3. Keep the cosine distance to the closest match at each cell. Average the five largest distances to get the image score.
 4. Compare the score with the 85th and 95th percentiles of healthy calibration scores. A score has to exceed a cutoff to cross it. The app checks framing and routes high scores near the edge for review.
 
@@ -110,7 +118,9 @@ python -m unittest discover -s tests -v
 python evaluate.py
 ~~~
 
-The second command recomputes metrics from the supplied records using the standard library. To run the frozen detector again on all original test photos, use the commands below. Allow about 4 GB of free storage. The replay checks scores, decisions and mask hits against the stored results. Optional browser checks require Playwright, Chromium on PATH and the local server running.
+The second command recomputes metrics from the supplied records using the standard library. Run `python -m research.report` for the [paired comparison](research/README.md) or `python -m research.calibration` for the [resampling study](research/calibration.md).
+
+To run the frozen detector again on all original test photos, use the commands below. Allow about 4 GB of free storage. The replay checks scores, decisions and mask hits against the stored results. Optional browser checks require Playwright, Chromium on PATH and the local server running.
 
 ~~~sh
 python fetch.py data
