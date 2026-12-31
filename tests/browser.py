@@ -15,7 +15,6 @@ with sync_playwright() as pw:
     page.set_content((ROOT / "Demo.html").read_text())
     page.click("#toggle")
     assert page.is_visible("#mask") and "046.JPG" in page.inner_text("#case")
-    page.screenshot(path="/tmp/demo1.png", full_page=True)
     page.click("#miss")
     assert "Missed" in page.inner_text("#hit") and "inside" in page.inner_text("#hit")
     page.click("#edge")
@@ -28,6 +27,7 @@ with sync_playwright() as pw:
         ("small", 169),
         ("false", 26),
         ("edge", 127),
+        ("lost", 110),
         ("held", 59),
     ]:
         page.select_option("#group", key)
@@ -58,7 +58,15 @@ with sync_playwright() as pw:
         )
         page.wait_for_function("document.getElementById('sourcePic').naturalWidth>0")
         if sample == "A046":
-            page.screenshot(path="/tmp/app1.png", full_page=True)
+            for width in (390, 768, 1280):
+                page.set_viewport_size({"width": width, "height": 920})
+                assert page.evaluate("document.documentElement.scrollWidth") == width
+                for i, point in enumerate(result["points"]):
+                    button = page.locator("#cells button").nth(i)
+                    button.click()
+                    assert button.get_attribute("aria-pressed") == "true"
+                    assert Path(point["reference"]).name in page.inner_text("#match")
+                    assert f"Grid ({point['x']}, {point['y']})" in page.inner_text("#locationText")
     page.select_option("#family", "pcb2")
     page.set_input_files("#file", ROOT / "samples/pcb1-A046.JPG")
     page.click("#run")

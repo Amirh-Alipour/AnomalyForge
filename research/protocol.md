@@ -1,6 +1,6 @@
 # How much does cropping explain?
 
-Codex designed this extension after a PCB1 pilot in a review of [eff0a5a](https://github.com/Amirh-Alipour/AnomalyForge/tree/eff0a5a). The pilot found 57, 71 and 73 raw detections per 100 defects for full frame, crop and crop with the released stencil. PCB1 informed the question. All four families have already been used during development, including the released scores. This is an internal comparison.
+The PCB1 pilot found 57, 71 and 73 raw detections per 100 defects for full frame, crop and crop with the released stencil. PCB1 informed the question. All four families have already been used during development, including the released scores. This is an internal comparison.
 
 ## Prediction before running the other three comparisons
 

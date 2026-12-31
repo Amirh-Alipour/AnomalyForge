@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 from collections import Counter
+from math import isclose
 from pathlib import Path
 from statistics import mean
 
@@ -62,6 +63,15 @@ def family_report(rows):
     return report
 
 
+def verify_peak(row, u, v):
+    # Checking the hit flag alone cannot detect a shifted marker on the same mask.
+    if not (
+        isclose(u, float(row["u"]), abs_tol=1e-8)
+        and isclose(v, float(row["v"]), abs_tol=1e-8)
+    ):
+        raise ValueError(f"Peak coordinate mismatch on {row['image']}")
+
+
 def replay(data, rows):
     import torch
     from PIL import Image
@@ -98,7 +108,7 @@ def replay(data, rows):
                     raw = action(value, cfg)
                     live = route(c, x, y, raw) if check(c, im)["valid"] else "withheld"
                     if (
-                        abs(value - float(r["score"])) > 1e-5
+                        not isclose(value, float(r["score"]), abs_tol=1e-5)
                         or raw != r["raw"]
                         or live != r["live"]
                     ):
@@ -106,6 +116,7 @@ def replay(data, rows):
                     l, t, right, b = bounds(c, im.size)
                     u = (l + (x + 0.5) * (right - l) / 48) / im.width
                     v = (t + (y + 0.5) * (b - t) / 36) / im.height
+                    verify_peak(r, u, v)
                     if r["label"] == "anomaly":
                         with Image.open(
                             data

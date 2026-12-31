@@ -4,7 +4,7 @@ import unittest
 
 from PIL import Image
 
-from evaluate import ROOT, metrics, records
+from evaluate import ROOT, metrics, records, verify_peak
 from intake import check
 from model import BOX, action, bounds, view
 
@@ -58,7 +58,10 @@ class Verify(unittest.TestCase):
         )
         deck, summary = json.loads(raw)
         self.assertEqual(summary, metrics(records()))
+        configs = {c: json.loads((ROOT / "bank" / c / "config.json").read_text()) for c in BOX}
         for saved, shown in zip(records(), deck, strict=True):
+            cfg = configs[saved["family"]]
+            self.assertEqual((shown["p85"], shown["p95"]), (cfg["review"], cfg["alert"]))
             for k, v in saved.items():
                 self.assertEqual(str(shown[k]), v)
             self.assertEqual(bool(shown["mask"]), saved["label"] == "anomaly")
@@ -73,3 +76,10 @@ class Verify(unittest.TestCase):
                 self.assertEqual(len(alerts), expected_total)
                 self.assertTrue(all(r["hit"] in ("0", "1") for r in alerts))
                 self.assertEqual(sum(r["hit"] == "0" for r in alerts), expected_outside)
+
+    def test_peak_coordinates_even_when_hit_is_unchanged(self):
+        row = dict(image="sample", hit="1", u="0.25", v="0.75")
+        verify_peak(row, .25, .75)
+        for u, v in ((.26, .75), (.25, .76), (float("nan"), .75)):
+            with self.subTest(u=u, v=v), self.assertRaisesRegex(ValueError, "sample"):
+                verify_peak(row, u, v)
